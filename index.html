@@ -106,20 +106,23 @@ body{animation:drift 150s linear infinite}
    <div class="opt"><h3>Host a game</h3><p>You pick the rounds and start it.</p><button class="btn gold w" id="create">Create lobby</button></div>
    <div class="opt"><h3>Join a game</h3><input type="text" id="jcode" maxlength="4" placeholder="CODE" style="text-transform:uppercase;letter-spacing:.3em;text-align:center;margin-bottom:10px" autocomplete="off"><button class="btn pri w" id="join">Join lobby</button></div>
   </div>
+  <div class="opt" style="margin-top:12px"><h3>Single player</h3><p>Practice on your own. No lobby or code needed.</p><button class="btn w" id="solo">Play solo</button></div>
   <p class="err" id="eerr"></p>
  </div>
 </section>
 
 <!-- LOBBY -->
 <section id="sLobby" class="hide"><div class="card">
-  <p class="mute" style="text-align:center;margin:0">Lobby code</p><div class="code" id="lcode"></div>
-  <div class="row" style="justify-content:center"><button class="btn" id="copy">Copy invite link</button></div>
+  <p class="mute" id="lcodelbl" style="text-align:center;margin:0">Lobby code</p><div class="code" id="lcode"></div>
+  <div class="row" id="copyrow" style="justify-content:center"><button class="btn" id="copy">Copy invite link</button></div>
   <div class="chips" id="lchips" style="justify-content:center"></div>
   <div id="hostset" class="hide">
    <div class="split"><div><label class="f" for="rounds">Rounds</label><select id="rounds"><option>5</option><option selected>10</option><option>15</option><option>20</option></select></div>
    <div><label class="f" for="strict">Strictness</label><select id="strict"><option value="0.75">Relaxed (75%)</option><option value="0.85" selected>Normal (85%)</option><option value="0.95">Strict (95%)</option></select></div></div>
    <label class="f" for="vlen">Verse length</label><select id="vlen"><option value="8">Short · up to 8 words</option><option value="20" selected>Medium · up to 20 words</option><option value="45">Long · up to 45 words</option><option value="999">Anything · the longest verses too</option></select>
-   <p class="mute" style="margin:8px 0 0;font-size:.85rem">Every round draws a random ayah from all 114 surahs.</p>
+   <label class="f" for="src">Draw verses from</label><select id="src"><option value="all" selected>The entire Qur’an</option><option value="juz">Ajzaa (juz’)</option><option value="hizb">Ahzab (hizb)</option></select>
+   <div class="split hide" id="rng"><div><label class="f" for="from" id="fl">From juz’</label><select id="from"></select></div><div><label class="f" for="to">To</label><select id="to"></select></div></div>
+   <p class="err" id="serr"></p>
    <button class="btn gold w" id="start" style="margin-top:20px">Start game</button>
   </div>
   <p class="mute" id="waitmsg" style="text-align:center">Waiting for the host to start…</p>
@@ -154,7 +157,6 @@ body{animation:drift 150s linear infinite}
   <p class="mute hide" id="againwait" style="text-align:center">Waiting for the host…</p>
 </div></section>
 <p class="foot">Re:Verse · Arabic text from the Noble Qur’an Encyclopedia (CC BY 4.0) · English: Sahih International via Tanzil</p>
-<p class="foot disc">Draws from the entire Quran. Best with strong memorization and comfortable English.</p>
 </main>
 <div class="modal hide" id="modal" role="dialog" aria-modal="true" aria-labelledby="mt"><div class="mbox">
  <h2 id="mt">Support me <span style="color:var(--gold)">♥</span></h2>
@@ -176,7 +178,9 @@ const V=[["In the name of Allah, the Entirely Merciful, the Especially Merciful"
 const norm=s=>s.replace(/[\u0610-\u061A\u064B-\u065F\u0670\u06D6-\u06ED\u0640\u08D3-\u08FF\u200B-\u200F\u2060\uFEFF]/g,"").replace(/[أإآٱ]/g,"ا").replace(/[ىی]/g,"ي").replace(/ة/g,"ه").replace(/ک/g,"ك").replace(/ؤ/g,"و").replace(/ئ/g,"ي").replace(/ء/g,"").replace(/[^\u0621-\u064A\s]/g," ").replace(/\s+/g," ").trim();
 const wkey=w=>w.replace(/ا/g,"")||"ا", words=s=>norm(s).split(" ").filter(Boolean);
 V.forEach(v=>v.w=words(v[1]).length);
-let deck=[],maxW=20;const mkDeck=()=>shuffle(V.map((_,i)=>i).filter(i=>V[i].w<=maxW));
+const JB=[1001,2142,2253,3093,4024,4148,5082,6111,7088,8041,9093,11006,12053,15001,17001,18075,21001,23001,25021,27056,29046,33031,36028,39032,41047,46001,51031,58001,67001,78001],HB=[1001,2075,2142,2203,2253,3015,3093,3171,4024,4088,4148,5027,5082,6036,6111,7001,7088,7171,8041,9034,9093,10026,11006,11084,12053,13019,15001,16051,17001,17099,18075,20001,21001,22001,23001,24021,25021,26111,27056,28051,29046,31022,33031,34024,36028,37145,39032,40041,41047,43024,46001,48018,51031,55001,58001,62001,67001,72001,78001,87001];
+V.forEach(v=>{const[a,b]=v[2].split(":"),q=a*1000+ +b;v.j=JB.filter(x=>x<=q).length;v.h=HB.filter(x=>x<=q).length});
+let deck=[],maxW=20,scope={m:"all"},solo=false;const mkDeck=()=>shuffle(V.map((_,i)=>i).filter(i=>{const v=V[i],x=scope.m==="juz"?v.j:v.h;return v.w<=maxW&&(scope.m==="all"||x>=scope.a&&x<=scope.b)}));
 function lev(a,b){const m=a.length,n=b.length;if(!m)return n;if(!n)return m;let p=Array.from({length:n+1},(_,j)=>j);for(let i=1;i<=m;i++){const c=[i];for(let j=1;j<=n;j++)c[j]=Math.min(p[j]+1,c[j-1]+1,p[j-1]+(a[i-1]===b[j-1]?0:1));p=c}return p[n]}
 const sim=(a,b)=>{const L=Math.max(a.length,b.length);return L?1-lev(a,b)/L:1};
 function check(target,guess){const t=words(target).map(wkey),g=words(guess).map(wkey),ratio=sim(t.join(""),g.join(""));
@@ -218,7 +222,7 @@ function connect(code,host){
 }
 const send=p=>ch.send({type:"broadcast",event:"m",payload:p});
 const push=()=>{send({t:"state",S});if(isHost)render()};
-function leave(){stopMic();stopRecite();lastEk="";clearTimeout(hostT);hostT=null;clearTimeout(rt);clearTimeout(pt);kicked.clear();early=0;penUntil=0;clearInterval(tick);clearTimeout(ht);clearTimeout(joinTimer);if(ch){sb.removeChannel(ch);ch=null}S=null;online=new Set();lastLock=null;$("conn").textContent="";view("sEntry")}
+function leave(){stopMic();stopRecite();lastEk="";clearTimeout(hostT);hostT=null;clearTimeout(rt);clearTimeout(pt);kicked.clear();early=0;penUntil=0;clearInterval(tick);clearTimeout(ht);clearTimeout(joinTimer);if(ch){if(!solo)sb.removeChannel(ch);ch=null}solo=false;S=null;online=new Set();lastLock=null;$("conn").textContent="";view("sEntry")}
 function onSync(){
  const ps=ch.presenceState();online=new Set(Object.keys(ps));{const n=online.size;if(prevN&&n>prevN)sfx("join");prevN=n}
  if(isHost){
@@ -250,8 +254,9 @@ function onMsg(m){
 function fail(id,g,r){if(S.phase!=="locked"||S.lock!==id)return;clearTimeout(ht);S.tried.push(id);S.lock=null;S.last={id,r,g,pass:false};
  const pool=Object.keys(S.sc).filter(k=>online.has(k));
  if(pool.every(k=>S.tried.includes(k))){S.phase="reveal";S.last.none=true}else S.phase="open";push()}
-function nextVerse(){if(!deck.length)deck=mkDeck();S.vi=deck.pop();S.tried=[];S.skip=[];S.lock=null;S.last=null;S.phase="ready";
- clearTimeout(rt);
+function nextVerse(){if(!deck.length)deck=mkDeck();S.vi=deck.pop();S.tried=[];S.skip=[];S.lock=null;S.last=null;
+ if(solo){S.phase="locked";S.lock=me;clearTimeout(ht);ht=setTimeout(()=>fail(me,"",0),(TIME+3)*1000);return}
+ S.phase="ready";clearTimeout(rt);
  rt=setTimeout(()=>{if(S&&S.phase==="ready"){S.phase="open";push()}},5000+Math.random()*10000)}
 function skipCheck(){if(S.phase!=="ready"&&S.phase!=="open")return;const pool=Object.keys(S.sc).filter(k=>online.has(k));if(pool.length&&pool.every(k=>S.skip.includes(k)))nextVerse()}
 const kb=k=>`<button class="kick" data-k="${k}" title="Kick ${esc(S.sc[k].n)}" aria-label="Kick ${esc(S.sc[k].n)}">✕</button>`;
@@ -260,7 +265,16 @@ function kick(id){if(!isHost||!S||id===me||!S.sc[id])return;kicked.add(id);send(
  if(was){clearTimeout(ht);S.lock=null;S.phase="open";S.last=null}hostCheck();push()}
 document.addEventListener("click",e=>{const b=e.target.closest(".kick");if(b&&isHost&&S&&S.sc[b.dataset.k]&&confirm("Kick "+S.sc[b.dataset.k].n+" from the lobby?"))kick(b.dataset.k)});
 function resetScores(){for(const k in S.sc)S.sc[k].s=0}
-$("start").onclick=()=>{if(S.phase!=="lobby")return;S.total=+$("rounds").value;S.strict=+$("strict").value;resetScores();maxW=+$("vlen").value;deck=mkDeck();S.round=1;nextVerse();push()};
+$("start").onclick=()=>{if(S.phase!=="lobby")return;const m=$("src").value,x=+$("from").value,y=+$("to").value;
+ scope={m,a:Math.min(x,y),b:Math.max(x,y)};maxW=+$("vlen").value;deck=mkDeck();
+ if(!deck.length){$("serr").textContent="No verses match that range and length. Widen one of them.";return}$("serr").textContent="";
+ S.total=+$("rounds").value;S.strict=+$("strict").value;S.src=m==="all"?"":(m==="juz"?"Juz’ ":"Hizb ")+(scope.a===scope.b?scope.a:scope.a+"–"+scope.b);resetScores();S.round=1;nextVerse();push()};
+function fillR(){const m=$("src").value,n=m==="juz"?30:60;$("rng").classList.toggle("hide",m==="all");$("fl").textContent=m==="juz"?"From juz’":"From hizb";
+ for(const id of["from","to"])$(id).innerHTML=Array.from({length:n},(_,i)=>`<option>${i+1}</option>`).join("");$("from").value=1;$("to").value=n}
+$("src").onchange=fillR;
+$("solo").onclick=()=>{myName=$("nick").value.trim()||"You";solo=true;isHost=true;room="";online=new Set([me]);$("eerr").textContent="";$("conn").textContent="Solo";
+ ch={send:({payload:m})=>{if(m.t!=="state"){const c=JSON.parse(JSON.stringify(m));queueMicrotask(()=>onMsg(c))}}};
+ S={ver:VER,phase:"lobby",hostId:me,round:0,total:10,strict:.85,vi:0,tried:[],skip:[],lock:null,last:null,sc:{[me]:{n:myName,s:0}}};show()};
 $("next").onclick=()=>{if(S.phase!=="reveal"||recWait)return;if(S.round>=S.total)S.phase="over";else{S.round++;nextVerse()}push()};
 $("again").onclick=()=>{if(S.phase!=="over")return;S.phase="lobby";S.round=0;resetScores();push()};
 $("create").onclick=()=>connect(Array.from({length:4},()=>"ABCDEFGHJKMNPQRSTUVWXYZ"[Math.random()*23|0]).join(""),true);
@@ -297,14 +311,15 @@ function render(){
  if(!S)return;const ids=Object.keys(S.sc),p=S.phase;
  if(p==="lobby"){view("sLobby");$("lcode").textContent=room;
   $("lchips").innerHTML=ids.map(k=>`<span class="chip ${online.has(k)?"":"off"}">${av(S.sc[k].n)}<span>${esc(S.sc[k].n)}${k===S.hostId?'<br><span class="tag">host</span>':""}</span>${isHost&&k!==me?kb(k):""}</span>`).join("");
+  $("lcodelbl").textContent=solo?"Single player":"Lobby code";$("lcode").classList.toggle("hide",solo);$("copyrow").classList.toggle("hide",solo);$("leave1").textContent=solo?"Back":"Leave lobby";
   lastEk="";$("hostset").classList.toggle("hide",!isHost);$("waitmsg").classList.toggle("hide",isHost);return}
  if(p==="over"){view("sOver");if(lastEk!=="over"){lastEk="over";sfx("fanfare")}const r=ids.sort((a,b)=>S.sc[b].s-S.sc[a].s),top=S.sc[r[0]].s;
-  const w=r.filter(k=>S.sc[k].s===top);$("winner").textContent=top===0?"Nobody scored. Run it back?":w.length>1?"It’s a tie!":S.sc[w[0]].n+" wins!";
+  const w=r.filter(k=>S.sc[k].s===top);$("winner").textContent=solo?(top===0?"No points this time. Try again?":`You scored ${top} of ${S.total*10}`):top===0?"Nobody scored. Run it back?":w.length>1?"It’s a tie!":S.sc[w[0]].n+" wins!";
   $("ranks").innerHTML=r.map((k,i)=>`<div class="rank ${S.sc[k].s===top&&top>0?"first":""}"><span class="n">${i+1}</span>${av(S.sc[k].n)}<span>${esc(S.sc[k].n)}</span><b>${S.sc[k].s}</b></div>`).join("");
   $("again").classList.toggle("hide",!isHost);$("againwait").classList.toggle("hide",isHost);return}
  view("sGame");const v=V[S.vi];
  $("board").innerHTML=ids.sort((a,b)=>S.sc[b].s-S.sc[a].s).map(k=>`<div class="pl ${S.lock===k?"act":""} ${online.has(k)?"":"off"}">${av(S.sc[k].n)}<span>${esc(S.sc[k].n)}</span><b>${S.sc[k].s}</b>${isHost&&k!==me?kb(k):""}</div>`).join("");
- $("rnd").textContent=`Verse ${S.round} of ${S.total}`;$("strictlbl").textContent=`Pass mark ${Math.round(S.strict*100)}%`;if($("en").dataset.k!==String(S.vi)){$("en").dataset.k=S.vi;$("en").innerHTML=v[0].split(/(\s+)/).map(t=>{const w=t.replace(/[^\p{L}\p{N}'’-]/gu,"");return w?`<span class="tw" data-s="${esc(w)}">${esc(t)}</span>`:esc(t)}).join("")}if(lastR!==S.round){lastR=S.round;const e=$("en");e.classList.remove("swap");void e.offsetWidth;e.classList.add("swap")}
+ $("rnd").textContent=`Verse ${S.round} of ${S.total}`;$("strictlbl").textContent=`${S.src?S.src+" · ":""}Pass mark ${Math.round(S.strict*100)}%`;if($("en").dataset.k!==String(S.vi)){$("en").dataset.k=S.vi;$("en").innerHTML=v[0].split(/(\s+)/).map(t=>{const w=t.replace(/[^\p{L}\p{N}'’-]/gu,"");return w?`<span class="tw" data-s="${esc(w)}">${esc(t)}</span>`:esc(t)}).join("")}if(lastR!==S.round){lastR=S.round;const e=$("en");e.classList.remove("swap");void e.offsetWidth;e.classList.add("swap")}
  $("pOpen").classList.toggle("hide",p!=="open"&&p!=="ready");
  {const pool=ids.filter(k=>online.has(k)),n=S.skip.filter(k=>pool.includes(k)).length,mv=S.skip.includes(me);$("skip").classList.toggle("hide",p!=="ready"&&p!=="open");$("skip").textContent=`${mv?"✓ ":""}Skip verse · ${n}/${pool.length}`;$("skip").title=mv?"Tap to withdraw your vote":"Everyone must agree to skip"}$("pLock").classList.toggle("hide",p!=="locked");$("pRev").classList.toggle("hide",p!=="reveal");
  const L=S.last,nm=L&&S.sc[L.id]?S.sc[L.id].n:"";
@@ -315,10 +330,10 @@ function render(){
   $("buzz").disabled=p==="open"&&S.tried.includes(me);penUI();sentAns=false;lastLock=null;clearInterval(tick)}
  if(p==="locked"){const ln=(S.sc[S.lock]||{}).n||"?",mine=S.lock===me;$("lname").textContent=mine?"Your turn":ln;
   $("mine").classList.toggle("hide",!mine);$("theirs").classList.toggle("hide",mine);
-  if(lastLock!==S.lock){lastLock=S.lock;$("lav").outerHTML=av(ln,"lockav").replace("<span","<span id=\"lav\"");$("box").value="";$("micmsg").textContent="";tl=TIME;bar();clearInterval(tick);tick=setInterval(()=>{tl--;bar();if(mine&&tl<=5&&tl>0)sfx("tick");if(tl<=0){clearInterval(tick);if(mine)submit()}},1000);if(mine)$("box").focus()}}
- if(p==="reveal"){clearInterval(tick);const key=S.round+":"+S.vi;
+  if(lastLock!==S.lock){lastLock=S.lock;sentAns=false;$("lav").outerHTML=av(ln,"lockav").replace("<span","<span id=\"lav\"");$("box").value="";$("micmsg").textContent="";tl=TIME;bar();clearInterval(tick);tick=setInterval(()=>{tl--;bar();if(mine&&tl<=5&&tl>0)sfx("tick");if(tl<=0){clearInterval(tick);if(mine)submit()}},1000);if(mine)$("box").focus()}}
+ if(p==="reveal"){clearInterval(tick);lastLock=null;const key=S.round+":"+S.vi;
   if(lastRev!==key){lastRev=key;let t,cls,sub="";
-   if(L&&L.pass){t=`${nm} got it`;cls="ok";sub="+10 points"}else{t="Nobody got it";cls="bad";sub="Everyone had a try."}
+   if(L&&L.pass){t=solo?"Correct":`${nm} got it`;cls="ok";sub="+10 points"}else{t=solo?"Not quite":"Nobody got it";cls="bad";sub=solo?(L&&L.g?`${Math.round(L.r*100)}% match · pass mark ${Math.round(S.strict*100)}%`:"No answer given."):"Everyone had a try."}
    $("rt").textContent=t;$("rt").className="big "+cls;
    const sm=L&&L.pass&&L.g;$("meter").classList.toggle("hide",!sm);if(sm){$("meter").className="meter pass";$("mi").style.width=Math.round(L.r*100)+"%";$("mu").style.left=(S.strict*100)+"%";sub+=" · "+Math.round(L.r*100)+"% match"}
    $("rsub").textContent=sub;
@@ -333,7 +348,7 @@ function render(){
 function bar(){$("tbar").style.width=(tl/TIME*100)+"%";$("tbar").classList.toggle("low",tl<=10)}
 let lastR=0;
 /* home + support */
-$("home").onclick=()=>{if(S&&!confirm(isHost?"You’re the host: leaving ends the lobby for everyone. Leave?":"Leave the current lobby and go home?"))return;leave();location.hash=""};
+$("home").onclick=()=>{if(S&&!(solo&&(S.phase==="lobby"||S.phase==="over"))&&!confirm(solo?"Quit this game?":isHost?"You’re the host: leaving ends the lobby for everyone. Leave?":"Leave the current lobby and go home?"))return;leave();location.hash=""};
 const modal=$("modal"),openM=()=>{modal.classList.remove("hide");$("mgo").focus()},closeM=()=>{modal.classList.add("hide");$("support").focus()};
 $("support").onclick=openM;$("mno").onclick=closeM;modal.addEventListener("click",e=>{if(e.target===modal)closeM()});
 document.addEventListener("keydown",e=>{if(e.key==="Escape"&&!modal.classList.contains("hide"))closeM()});
