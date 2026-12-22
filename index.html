@@ -92,6 +92,8 @@ body{animation:drift 150s linear infinite}
 .kick{flex:none;width:22px;height:22px;padding:0;border:0;border-radius:50%;background:var(--bad);color:#fff;font:700 .72rem/1 Roboto,sans-serif;cursor:pointer;opacity:.8}.kick:hover{opacity:1}
 #buzz.wait{filter:grayscale(.85);opacity:.55}#buzz.wait::after{display:none}
 #en[dir=rtl]{text-align:center}
+#cmodal .mbox{max-height:82vh;overflow:auto;width:100%}#cmodal h3{margin:14px 0 6px;font-size:.95rem}#cmodal ul{margin:0 0 6px;padding-left:18px;color:var(--mute)}#cmodal li{margin:3px 0}#cmodal p{margin:0 0 6px}
+.linkbtn{background:none;border:0;padding:0;color:inherit;font:inherit;text-decoration:underline;cursor:pointer}
 </style>
 </head>
 <body>
@@ -158,12 +160,18 @@ body{animation:drift 150s linear infinite}
   <div class="row" style="justify-content:center;margin-top:20px"><button class="btn gold" id="again">Play again</button><button class="btn" id="leave2">Leave</button></div>
   <p class="mute hide" id="againwait" style="text-align:center">Waiting for the host…</p>
 </div></section>
-<p class="foot">Re:Verse · Arabic text from the Noble Qur’an Encyclopedia (CC BY 4.0) · <span id="credit">English: Sahih International via Tanzil</span></p>
+<p class="foot">Re:Verse · <button class="linkbtn" id="credits">Credits</button></p>
 </main>
 <div class="modal hide" id="modal" role="dialog" aria-modal="true" aria-labelledby="mt"><div class="mbox">
  <h2 id="mt">Support me <span style="color:var(--gold)">♥</span></h2>
  <p>You’re not paying me to read the words of Allah, which are free for anyone, everywhere. This is to motivate me to keep bringing useful ideas to others.</p>
  <div class="row" style="justify-content:flex-end"><button class="btn" id="mno">Cancel</button><button class="btn gold" id="mgo">Continue to tip page</button></div>
+</div></div>
+
+<div class="modal hide" id="cmodal" role="dialog" aria-modal="true" aria-labelledby="ct"><div class="mbox">
+ <h2 id="ct">Credits</h2>
+ <div id="clist"></div>
+ <div class="row" style="justify-content:flex-end"><button class="btn gold" id="cno">Close</button></div>
 </div></div>
 
 <script>
@@ -208,7 +216,7 @@ const prefLang=()=>{try{const c=localStorage.getItem("rv-lang");return LANGS[c]?
 const tx=i=>(TR[lang]&&TR[lang][V[i][2]])||V[i][0];
 async function loadLang(c){for(const u of[`https://cdn.jsdelivr.net/gh/fawazahmed0/quran-api@1/editions/${LANGS[c].e}.min.json`,`https://raw.githubusercontent.com/fawazahmed0/quran-api/1/editions/${LANGS[c].e}.min.json`]){
  try{const r=await fetch(u);if(!r.ok)continue;const j=await r.json(),d={};for(const x of j.quran)d[x.chapter+":"+x.verse]=String(x.text).trim();if(Object.keys(d).length>6000){TR[c]=d;return true}}catch(e){}}return false}
-function applyLang(){$("credit").textContent=LANGS[lang].c+(lang==="en"?"":" · via fawazahmed0/quran-api");if(S)render()}
+function applyLang(){if(S)render()}
 async function setLang(c){if(!LANGS[c])c="en";lang=c;$("lmsg").textContent="";
  if(c!=="en"&&!TR[c]){$("lmsg").textContent="Loading…";applyLang();const ok=await loadLang(c);if(lang!==c)return;$("lmsg").textContent="";
   if(!ok){bad[c]=Date.now();lang="en";$("lmsg").textContent="Couldn’t load "+LANGS[c].n.split(" · ").pop()+", showing English";setTimeout(()=>$("lmsg").textContent="",5000)}}
@@ -418,6 +426,14 @@ $("en").addEventListener("click",e=>{const w=e.target.closest(".tw");if(!w||!can
  const off=()=>w.classList.remove("say");u.onend=off;u.onerror=off;w.classList.add("say");speechSynthesis.speak(u)});
 $("lang").innerHTML=Object.entries(LANGS).map(([c,L])=>`<option value="${c}">${L.n}</option>`).join("");
 $("lang").onchange=e=>{if(!isHost||!S||S.phase!=="lobby")return;S.lang=e.target.value;try{localStorage.setItem("rv-lang",S.lang)}catch(x){}push()};
+{const cm=$("cmodal"),close=()=>{cm.classList.add("hide");$("credits").focus()};
+ $("clist").innerHTML=`<h3>Arabic text</h3><p>Noble Qur’an Encyclopedia (CC BY 4.0)</p>
+ <h3>Translations</h3><ul>${Object.values(LANGS).map(L=>`<li>${esc(L.c)}</li>`).join("")}</ul>
+ <p style="font-size:.85rem">English comes from Tanzil. The other translations are loaded from the open fawazahmed0/quran-api dataset.</p>
+ <h3>Recitation</h3><p>${RNAME}, audio from EveryAyah.com</p>`;
+ $("credits").onclick=()=>{cm.classList.remove("hide");$("cno").focus()};$("cno").onclick=close;
+ cm.addEventListener("click",e=>{if(e.target===cm)close()});
+ document.addEventListener("keydown",e=>{if(e.key==="Escape"&&!cm.classList.contains("hide"))close()})}
 </script>
 </body>
 </html>
